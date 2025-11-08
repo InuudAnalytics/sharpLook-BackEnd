@@ -226,46 +226,101 @@ export const loginWithVendorCheck = async (email: string, password: string): Pro
 };
 
 
+// requestPassword handler
+const RESET_TOKEN_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
+// Generate a 6-digit numeric token
+function generateNumericToken(): string {
+  return Math.floor(100000 + Math.random() * 900000).toString();
+}
 
+export const requestPasswordReset = async (email: string) => {
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) throw new Error("User not found");
+
+  // Generate 6-digit numeric token
+  const rawToken = generateNumericToken();
+  const hashedToken = await bcrypt.hash(rawToken, 10);
+  const tokenExp = new Date(Date.now() + RESET_TOKEN_EXPIRY_MS);
+
+  // Save hashed token + expiry
+  await prisma.user.update({
+    where: { email },
+    data: { resetToken: hashedToken, resetTokenExp: tokenExp },
+  });
+
+  // Email the user the 6-digit OTP
+  await sendMail(
+    email,
+    "Password Reset Code",
+    `
+      <p>Use the code below to reset your password. It expires in 10 minutes:</p>
+      <h2>${rawToken}</h2>
+    `
+  );
+};
 
 export const resetPassword = async (email: string, token: string, newPassword: string) => {
-  const user = await prisma.user.findUnique({ where: { email } })
-  if (!user || user.resetToken !== token || user.resetTokenExp! < new Date()) {
-    throw new Error("Invalid or expired token")
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user || !user.resetToken || user.resetTokenExp! < new Date()) {
+    throw new Error("Invalid or expired code");
   }
 
-  const hashed = await bcrypt.hash(newPassword, 10)
+  // Compare entered numeric token with hashed one in DB
+  const isValid = await bcrypt.compare(token, user.resetToken);
+  if (!isValid) throw new Error("Invalid or expired code");
+
+  const hashedPassword = await bcrypt.hash(newPassword, 10);
 
   await prisma.user.update({
     where: { email },
     data: {
-      password: hashed,
+      password: hashedPassword,
       resetToken: null,
       resetTokenExp: null,
     },
-  })
-}
+  });
+};
 
 
+// inuud code
+// export const resetPassword = async (email: string, token: string, newPassword: string) => {
+//   const user = await prisma.user.findUnique({ where: { email } })
+//   if (!user || user.resetToken !== token || user.resetTokenExp! < new Date()) {
+//     throw new Error("Invalid or expired token")
+//   }
 
-export const requestPasswordReset = async (email: string) => {
-  const user = await prisma.user.findUnique({ where: { email } })
-  if (!user) throw new Error("User not found")
+//   const hashed = await bcrypt.hash(newPassword, 10)
 
-  const token = crypto.randomBytes(32).toString("hex")
-  const tokenExp = new Date(Date.now() + 1000 * 60 * 10)
+//   await prisma.user.update({
+//     where: { email },
+//     data: {
+//       password: hashed,
+//       resetToken: null,
+//       resetTokenExp: null,
+//     },
+//   })
+// }
 
-  await prisma.user.update({
-    where: { email },
-    data: { resetToken: token, resetTokenExp: tokenExp },
-  })
 
-  await sendMail(
-    email,
-    "Password Reset Token",
-    `<p>Use this token to reset your password: <b>${token}</b></p>`
-  )
-}
+// inuud code
+// export const requestPasswordReset = async (email: string) => {
+//   const user = await prisma.user.findUnique({ where: { email } })
+//   if (!user) throw new Error("User not found")
+
+//   const token = crypto.randomBytes(32).toString("hex")
+//   const tokenExp = new Date(Date.now() + 1000 * 60 * 10)
+
+//   await prisma.user.update({
+//     where: { email },
+//     data: { resetToken: token, resetTokenExp: tokenExp },
+//   })
+
+//   await sendMail(
+//     email,
+//     "Password Reset Token",
+//     `<p>Use this token to reset your password: <b>${token}</b></p>`
+//   )
+// }
 
 
 

@@ -9,3 +9,4 @@ src/config/firebaseServiceAccount.json
 src/config/serviceAccountKey.json
 dist/test.js
 src/config/serviceAccountKey.json
+/testEmail.ts

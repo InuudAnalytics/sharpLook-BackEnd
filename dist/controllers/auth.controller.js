@@ -136,7 +136,7 @@ const requestReset = async (req, res) => {
         console.log("📨 Reset token sent to:", email);
         return res.status(200).json({
             success: true,
-            message: "Reset token sent to your email",
+            message: "A 6-digit code has been sent to your email to reset your password.",
         });
     }
     catch (err) {

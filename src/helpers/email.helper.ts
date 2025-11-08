@@ -1,23 +1,75 @@
 import nodemailer from "nodemailer"
+import dotenv from "dotenv";
+dotenv.config();
+
 
 export const transporter = nodemailer.createTransport({
   host: "smtp.gmail.com",
   port: 465,
-  secure: true, // upgrade later with STARTTLS
+  secure: true, 
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
 });
 
-export const sendMail = async (to: string, subject: string, html: string) => {
-  await transporter.sendMail({
-    from: `"SHARPLOOK" <${process.env.EMAIL_USER}>`,
-    to,
-    subject,
-    html,
-  })
-}
+export const sendMail = async (
+  to: string,
+  subject: string,
+  resetToken: string
+): Promise<void> => {
+  try {
+   
+    const html = `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+        <h2 style="color: #fd0dc9ff;">SHARPLOOK Password Reset</h2>
+        <p>Hello,</p>
+        <p>We received a request to reset your password. Use the 6-digit code below to reset your password:</p>
+        <h3 style="background-color:#f0f0f0; padding:10px; display:inline-block;">
+        <strong>${resetToken}</strong>
+        </h3>
+       
+        <p>This code will expire in 10 minutes.</p>
+        <p>If you did not request a password reset, please ignore this email.</p>
+        <hr>
+        <p style="font-size:0.9em;color:#888;">SHARPLOOK Team</p>
+      </div>
+    `;
+
+    const info = await transporter.sendMail({
+      from: `"SHARPLOOK" <${process.env.EMAIL_USER}>`,
+      to,
+      subject,
+      html,
+    });
+
+    console.log(` Email sent to ${to}: ${info.messageId}`);
+  } catch (error: any) {
+    console.error(`Failed to send email to ${to}:`, error.message);
+    throw new Error("Email could not be sent");
+  }
+};
+
+
+// inuud
+// export const transporter = nodemailer.createTransport({
+//   host: "smtp.gmail.com",
+//   port: 465,
+//   secure: true, // upgrade later with STARTTLS
+//   auth: {
+//     user: process.env.EMAIL_USER,
+//     pass: process.env.EMAIL_PASS,
+//   },
+// });
+
+// export const sendMail = async (to: string, subject: string, html: string) => {
+//   await transporter.sendMail({
+//     from: `"SHARPLOOK" <${process.env.EMAIL_USER}>`,
+//     to,
+//     subject,
+//     html,
+//   })
+// }
 
 export const sendVendorOrderEmail = async (
   to: string,

@@ -5,24 +5,66 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendVendorOrderEmail = exports.sendMail = exports.transporter = void 0;
 const nodemailer_1 = __importDefault(require("nodemailer"));
+const dotenv_1 = __importDefault(require("dotenv"));
+dotenv_1.default.config();
 exports.transporter = nodemailer_1.default.createTransport({
     host: "smtp.gmail.com",
     port: 465,
-    secure: true, // upgrade later with STARTTLS
+    secure: true, // use SSL
     auth: {
         user: process.env.EMAIL_USER,
         pass: process.env.EMAIL_PASS,
     },
 });
-const sendMail = async (to, subject, html) => {
-    await exports.transporter.sendMail({
-        from: `"SHARPLOOK" <${process.env.EMAIL_USER}>`,
-        to,
-        subject,
-        html,
-    });
+const sendMail = async (to, subject, resetToken) => {
+    try {
+        const html = `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+        <h2 style="color: #fd0dc9ff;">SHARPLOOK Password Reset</h2>
+        <p>Hello,</p>
+        <p>We received a request to reset your password. Use the 6-digit code below to reset your password:</p>
+        <h3 style="background-color:#f0f0f0; padding:10px; display:inline-block;">
+        <strong>${resetToken}</strong>
+        </h3>
+       
+        <p>This code will expire in 10 minutes.</p>
+        <p>If you did not request a password reset, please ignore this email.</p>
+        <hr>
+        <p style="font-size:0.9em;color:#888;">SHARPLOOK Team</p>
+      </div>
+    `;
+        const info = await exports.transporter.sendMail({
+            from: `"SHARPLOOK" <${process.env.EMAIL_USER}>`,
+            to,
+            subject,
+            html,
+        });
+        console.log(` Email sent to ${to}: ${info.messageId}`);
+    }
+    catch (error) {
+        console.error(`Failed to send email to ${to}:`, error.message);
+        throw new Error("Email could not be sent");
+    }
 };
 exports.sendMail = sendMail;
+// inuud
+// export const transporter = nodemailer.createTransport({
+//   host: "smtp.gmail.com",
+//   port: 465,
+//   secure: true, // upgrade later with STARTTLS
+//   auth: {
+//     user: process.env.EMAIL_USER,
+//     pass: process.env.EMAIL_PASS,
+//   },
+// });
+// export const sendMail = async (to: string, subject: string, html: string) => {
+//   await transporter.sendMail({
+//     from: `"SHARPLOOK" <${process.env.EMAIL_USER}>`,
+//     to,
+//     subject,
+//     html,
+//   })
+// }
 const sendVendorOrderEmail = async (to, { name, clientName, phone, items, total, deliveryType, }) => {
     const productList = items
         .map((item) => `<li style="margin-bottom: 6px;"><strong>${item.productName}</strong> — ₦${item.price} × ${item.quantity} = <strong>₦${item.total}</strong></li>`)
